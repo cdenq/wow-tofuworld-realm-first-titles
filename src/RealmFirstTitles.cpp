@@ -113,6 +113,7 @@ struct RealmFirstTitleSettings
     bool AuditRepairOfflineCharacters = true;
     bool PreventGMAchievements = true;
     bool PreventBotAchievements = true;
+    bool AllowPlayerOptOut = false;
     uint32 AuditOutputLimit = 25;
     uint32 ReportOutputLimit = 50;
 };
@@ -148,6 +149,20 @@ bool IsExcludedBot(Player const* player)
         return false;
 
     return IsExcludedBotAccount(player->GetSession()->GetAccountId());
+}
+
+// Tofu: a player may opt the character out of earning new Realm Firsts (.realmfirst optout on). The choice is the
+// player setting "mod-realm-first-titles" index 0 (1 = opted out); the core deletes it with the character. Realm
+// Firsts the character already holds are kept.
+constexpr char OPT_OUT_SETTING_SOURCE[] = "mod-realm-first-titles";
+constexpr uint8 OPT_OUT_SETTING_INDEX = 0;
+
+bool IsOptedOut(Player* player)
+{
+    if (!Settings.AllowPlayerOptOut || !player)
+        return false;
+
+    return player->GetPlayerSetting(OPT_OUT_SETTING_SOURCE, OPT_OUT_SETTING_INDEX).value != 0;
 }
 
 bool IsRewardEnabled(RealmFirstTitleReward const& reward)
@@ -772,10 +787,11 @@ void LoadRealmFirstTitleConfig()
     Settings.AuditRepairOfflineCharacters = sConfigMgr->GetOption<bool>("RealmFirstTitles.AuditRepairOfflineCharacters", true);
     Settings.PreventGMAchievements = sConfigMgr->GetOption<bool>("RealmFirstTitles.PreventGMAchievements", true);
     Settings.PreventBotAchievements = sConfigMgr->GetOption<bool>("RealmFirstTitles.PreventBotAchievements", true);
+    Settings.AllowPlayerOptOut = sConfigMgr->GetOption<bool>("RealmFirstTitles.AllowPlayerOptOut", false);
     Settings.AuditOutputLimit = sConfigMgr->GetOption<uint32>("RealmFirstTitles.AuditOutputLimit", 25);
     Settings.ReportOutputLimit = sConfigMgr->GetOption<uint32>("RealmFirstTitles.ReportOutputLimit", 50);
 
-    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {}. BlizzlikeRaid={}, RestoredBeta={}, LightOfDawnFallback={}, CanonicalOnly={}, LoginSync={}, StartupRepair={}, OfflineRepair={}, PreventGMs={}, PreventBots={}.",
+    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {}. BlizzlikeRaid={}, RestoredBeta={}, LightOfDawnFallback={}, CanonicalOnly={}, LoginSync={}, StartupRepair={}, OfflineRepair={}, PreventGMs={}, PreventBots={}, PlayerOptOut={}.",
         Settings.Enabled ? "enabled" : "disabled",
         Settings.GrantBlizzlikeRaidTitles ? "on" : "off",
         Settings.GrantRestoredBetaTitles ? "on" : "off",
@@ -785,7 +801,8 @@ void LoadRealmFirstTitleConfig()
         Settings.RepairOnStartup ? "on" : "off",
         Settings.AuditRepairOfflineCharacters ? "on" : "off",
         Settings.PreventGMAchievements ? "on" : "off",
-        Settings.PreventBotAchievements ? "on" : "off");
+        Settings.PreventBotAchievements ? "on" : "off",
+        Settings.AllowPlayerOptOut ? "on" : "off");
 }
 }
 
@@ -855,6 +872,13 @@ public:
             return false;
         }
 
+        if (IsOptedOut(player))
+        {
+            LOG_INFO("module.realmfirsttitles", "Prevented opted-out character {} from completing Realm First achievement {} ({}).",
+                player->GetName(), achievement->ID, achievement->name[LOCALE_enUS]);
+            return false;
+        }
+
         return true;
     }
 
@@ -872,6 +896,9 @@ public:
             return false;
 
         if (IsExcludedBot(player))
+            return false;
+
+        if (IsOptedOut(player))
             return false;
 
         return true;
@@ -905,6 +932,7 @@ public:
             { "achievements", HandleAchievementsCommand, SEC_GAMEMASTER, Console::Yes },
             { "winners",      HandleAchievementsCommand, SEC_GAMEMASTER, Console::Yes },
             { "titles",       HandleTitlesCommand,       SEC_GAMEMASTER, Console::Yes },
+            { "optout",       HandleOptOutCommand,       SEC_PLAYER,     Console::No },
         };
 
         static ChatCommandTable commandTable =
@@ -913,6 +941,50 @@ public:
         };
 
         return commandTable;
+    }
+
+    // Tofu: .realmfirst optout [on|off|status], for the player's own current character.
+    static bool HandleOptOutCommand(ChatHandler* handler, Optional<std::string> mode)
+    {
+        Player* player = handler->GetPlayer();
+        if (!player || !player->GetSession())
+            return false;
+
+        if (!Settings.Enabled || !Settings.AllowPlayerOptOut)
+        {
+            handler->SendSysMessage("Opting out of Realm First achievements is turned off on this server.");
+            return true;
+        }
+
+        std::string choice = mode ? *mode : "status";
+        std::transform(choice.begin(), choice.end(), choice.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+
+        if (choice == "on")
+        {
+            player->UpdatePlayerSetting(OPT_OUT_SETTING_SOURCE, OPT_OUT_SETTING_INDEX, 1);
+            player->SaveToDB(false, false);
+            LOG_INFO("module.realmfirsttitles", "Character {} (guid {}) opted out of Realm First achievements.", player->GetName(), player->GetGUID().GetCounter());
+            handler->PSendSysMessage("{} will no longer earn Realm First achievements. Realm Firsts it already holds are kept.", player->GetName());
+            return true;
+        }
+
+        if (choice == "off")
+        {
+            player->UpdatePlayerSetting(OPT_OUT_SETTING_SOURCE, OPT_OUT_SETTING_INDEX, 0);
+            player->SaveToDB(false, false);
+            LOG_INFO("module.realmfirsttitles", "Character {} (guid {}) opted back in to Realm First achievements.", player->GetName(), player->GetGUID().GetCounter());
+            handler->PSendSysMessage("{} can earn Realm First achievements again, from new progress only.", player->GetName());
+            return true;
+        }
+
+        if (choice == "status")
+        {
+            handler->PSendSysMessage("Realm First achievements for {}: {}.", player->GetName(), IsOptedOut(player) ? "off (opted out)" : "on");
+            return true;
+        }
+
+        handler->SendSysMessage("Usage: .realmfirst optout on|off|status");
+        return true;
     }
 
     static bool HandleCheckCommand(ChatHandler* handler, Optional<PlayerIdentifier> player)

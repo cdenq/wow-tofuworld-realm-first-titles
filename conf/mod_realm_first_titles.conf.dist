@@ -113,6 +113,15 @@ RealmFirstTitles.PreventGMAchievements = 1
 RealmFirstTitles.PreventBotAchievements = 1
 
 #
+#   RealmFirstTitles.AllowPlayerOptOut
+#       Description: Tofu. Let a player opt the current character out of earning new Realm First achievements with .realmfirst optout on (off opts back in, status shows it). An opted-out character cannot earn Realm First criteria or complete a Realm First, so the Realm First stays open for others. Realm Firsts it already holds, and their titles, are kept. Opting back in counts only new progress: a Realm First the character would have earned while opted out is not granted later. The choice is the player setting mod-realm-first-titles index 0 (needs EnablePlayerSettings = 1 in worldserver.conf).
+#       Default:     0 (Disabled)
+#                    1 (Enabled)
+#
+
+RealmFirstTitles.AllowPlayerOptOut = 0
+
+#
 #   RealmFirstTitles.AuditOutputLimit
 #       Description: Maximum number of detail lines printed during GM audit commands.
 #       Default:     25
