@@ -122,6 +122,16 @@ RealmFirstTitles.PreventBotAchievements = 1
 RealmFirstTitles.AllowPlayerOptOut = 0
 
 #
+#   RealmFirstTitles.EveryoneCanEarn
+#       Description: Tofu. Keep every Realm First achievement open forever instead of closing it for the realm at its first completion, so every character can earn each one (Level 80, its class, its race, each profession at 450, Northrend Vanguard, and the raid firsts) and gets its title. RequireCanonicalFirstHolder is ignored while this is on. PreventGMAchievements, PreventBotAchievements, and the player opt-out still apply. The core still announces each completion to the whole realm.
+#                    Characters that already qualify are not re-checked by this key: set the AT_LOGIN_CHECK_ACHIEVS flag (0x400) on them, or use .achievement checkall <name>, and the core re-checks them at their next login.
+#       Default:     0 (Disabled)
+#                    1 (Enabled)
+#
+
+RealmFirstTitles.EveryoneCanEarn = 0
+
+#
 #   RealmFirstTitles.AuditOutputLimit
 #       Description: Maximum number of detail lines printed during GM audit commands.
 #       Default:     25

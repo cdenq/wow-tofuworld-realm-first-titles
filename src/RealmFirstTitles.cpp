@@ -5,6 +5,7 @@
  */
 
 #include "AchievementMgr.h"
+#include "AchievementScript.h"
 #include "Chat.h"
 #include "Config.h"
 #include "DatabaseEnv.h"
@@ -114,6 +115,7 @@ struct RealmFirstTitleSettings
     bool PreventGMAchievements = true;
     bool PreventBotAchievements = true;
     bool AllowPlayerOptOut = false;
+    bool EveryoneCanEarn = false;
     uint32 AuditOutputLimit = 25;
     uint32 ReportOutputLimit = 50;
 };
@@ -788,10 +790,18 @@ void LoadRealmFirstTitleConfig()
     Settings.PreventGMAchievements = sConfigMgr->GetOption<bool>("RealmFirstTitles.PreventGMAchievements", true);
     Settings.PreventBotAchievements = sConfigMgr->GetOption<bool>("RealmFirstTitles.PreventBotAchievements", true);
     Settings.AllowPlayerOptOut = sConfigMgr->GetOption<bool>("RealmFirstTitles.AllowPlayerOptOut", false);
+    Settings.EveryoneCanEarn = sConfigMgr->GetOption<bool>("RealmFirstTitles.EveryoneCanEarn", false);
     Settings.AuditOutputLimit = sConfigMgr->GetOption<uint32>("RealmFirstTitles.AuditOutputLimit", 25);
     Settings.ReportOutputLimit = sConfigMgr->GetOption<uint32>("RealmFirstTitles.ReportOutputLimit", 50);
 
-    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {}. BlizzlikeRaid={}, RestoredBeta={}, LightOfDawnFallback={}, CanonicalOnly={}, LoginSync={}, StartupRepair={}, OfflineRepair={}, PreventGMs={}, PreventBots={}, PlayerOptOut={}.",
+    // Tofu: with every Realm First open to everyone, every holder keeps the title, so the earliest-holder rule is ignored.
+    if (Settings.EveryoneCanEarn && Settings.RequireCanonicalFirstHolder)
+    {
+        LOG_WARN("module.realmfirsttitles", "RealmFirstTitles: RequireCanonicalFirstHolder = 1 is ignored because EveryoneCanEarn = 1.");
+        Settings.RequireCanonicalFirstHolder = false;
+    }
+
+    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {}. BlizzlikeRaid={}, RestoredBeta={}, LightOfDawnFallback={}, CanonicalOnly={}, LoginSync={}, StartupRepair={}, OfflineRepair={}, PreventGMs={}, PreventBots={}, PlayerOptOut={}, EveryoneCanEarn={}.",
         Settings.Enabled ? "enabled" : "disabled",
         Settings.GrantBlizzlikeRaidTitles ? "on" : "off",
         Settings.GrantRestoredBetaTitles ? "on" : "off",
@@ -802,7 +812,8 @@ void LoadRealmFirstTitleConfig()
         Settings.AuditRepairOfflineCharacters ? "on" : "off",
         Settings.PreventGMAchievements ? "on" : "off",
         Settings.PreventBotAchievements ? "on" : "off",
-        Settings.AllowPlayerOptOut ? "on" : "off");
+        Settings.AllowPlayerOptOut ? "on" : "off",
+        Settings.EveryoneCanEarn ? "on" : "off");
 }
 }
 
@@ -831,6 +842,22 @@ public:
         LOG_INFO("module.realmfirsttitles",
             "RealmFirstTitles: startup repair scanned {} watched achievement row(s), missing={}, online repaired={}, offline repaired={}, pending={}.",
             stats.Rows, stats.Missing, stats.RepairedOnline, stats.RepairedOffline, stats.MissingUnrepaired);
+    }
+};
+
+// Tofu: the core closes a Realm First for the whole realm once anyone completes it (AchievementGlobalMgr::IsRealmCompleted),
+// unless a script answers false here. With EveryoneCanEarn on, no Realm First is ever closed, so every character earns each
+// one on its own criteria. The GM, bot, and opt-out gates in the player hooks below still apply.
+class RealmFirstTitlesAchievementScript : public AchievementScript
+{
+public:
+    RealmFirstTitlesAchievementScript() : AchievementScript("RealmFirstTitlesAchievementScript", {
+        ACHIEVEMENTHOOK_IS_REALM_COMPLETED
+    }) { }
+
+    bool IsRealmCompleted(AchievementGlobalMgr const* /*globalmgr*/, AchievementEntry const* /*achievement*/, SystemTimePoint /*completionTime*/) override
+    {
+        return !(Settings.Enabled && Settings.EveryoneCanEarn);
     }
 };
 
@@ -1108,6 +1135,7 @@ public:
 void Addmod_realm_first_titlesScripts()
 {
     new RealmFirstTitlesWorldScript();
+    new RealmFirstTitlesAchievementScript();
     new RealmFirstTitlesPlayerScript();
     new RealmFirstTitlesCommandScript();
 }
