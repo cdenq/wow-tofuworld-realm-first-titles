@@ -132,6 +132,15 @@ RealmFirstTitles.AllowPlayerOptOut = 0
 RealmFirstTitles.EveryoneCanEarn = 0
 
 #
+#   RealmFirstTitles.RecheckOnLogin
+#       Description: Tofu. One second after a character a person is playing logs in (a real client connection, so not altbots logged in by playerbots and not random or addclass bots), re-check its "reach level", "reach skill", and "complete achievement" criteria, so a character that already reached level 80 or skill 450 gets the Realm Firsts it missed (the core only checks these when the value changes). Stock achievements of those kinds that the character qualifies for are completed too. With EveryoneCanEarn = 1 it also grants each raid Realm First whose matching 25-player kill achievement the character holds (Sartharion 625, Malygos 623, Kel'Thuzad 575, Yogg-Saron 2893, Algalon 3037, Anub'arak 3812, the Lich King 4584), because past boss kills cannot be re-checked. PreventGMAchievements, PreventBotAchievements, and the player opt-out still apply. Logs one line per recheck.
+#       Default:     0 (Disabled)
+#                    1 (Enabled)
+#
+
+RealmFirstTitles.RecheckOnLogin = 0
+
+#
 #   RealmFirstTitles.AuditOutputLimit
 #       Description: Maximum number of detail lines printed during GM audit commands.
 #       Default:     25

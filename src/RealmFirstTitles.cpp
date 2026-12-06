@@ -18,9 +18,11 @@
 #include "RandomPlayerbotMgr.h"
 #include "ScriptMgr.h"
 #include "WorldScript.h"
+#include "WorldSession.h"
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cctype>
 #include <optional>
 #include <sstream>
@@ -116,6 +118,7 @@ struct RealmFirstTitleSettings
     bool PreventBotAchievements = true;
     bool AllowPlayerOptOut = false;
     bool EveryoneCanEarn = false;
+    bool RecheckOnLogin = false;
     uint32 AuditOutputLimit = 25;
     uint32 ReportOutputLimit = 50;
 };
@@ -775,6 +778,71 @@ void ListRealmFirstTitleHolders(ChatHandler* handler)
         holders, printed, withoutAchievement);
 }
 
+// Tofu: login safety net (RecheckOnLogin). The core checks "reach level", "reach skill", and "complete achievement" criteria
+// only when the value changes, so a character that reached level 80 or skill 450 while a Realm First was still closed
+// (or before EveryoneCanEarn) is never checked again; a normal login does not re-check either. The raid firsts come from
+// past boss kills, which the core cannot re-derive, so they are granted from the matching 25-player kill achievement.
+struct RaidFirstSource
+{
+    uint32 KillAchievementId;
+    uint32 RealmFirstAchievementId;
+};
+
+std::array<RaidFirstSource, 7> constexpr RaidFirstSources =
+{{
+    { 625,  456  }, // Besting the Black Dragonflight (25 player) -> Realm First! Obsidian Slayer
+    { 623,  1400 }, // The Spellweaver's Downfall (25 player) -> Realm First! Magic Seeker
+    { 575,  1402 }, // Kel'Thuzad's Defeat (25 player) -> Realm First! Conqueror of Naxxramas
+    { 2893, 3117 }, // The Descent into Madness (25 player) -> Realm First! Death's Demise
+    { 3037, 3259 }, // Observed (25 player) -> Realm First! Celestial Defender
+    { 3812, 4078 }, // Call of the Grand Crusade (25 player) -> Realm First! Grand Crusader
+    { 4584, 4576 }, // The Light of Dawn -> Realm First! Fall of the Lich King
+}};
+
+// A character a person is playing: a real client connection. Altbots logged in by playerbots and random or addclass
+// bots run on headless sessions (no socket).
+bool IsHumanPlayedCharacter(Player const* player)
+{
+    return player && player->GetSession() && !player->GetSession()->IsHeadless() && !IsExcludedBot(player);
+}
+
+uint32 CountHeldRealmFirsts(Player const* player)
+{
+    uint32 held = 0;
+    for (RealmFirstTitleReward const& reward : RealmFirstTitleRewards)
+        if (player->HasAchieved(reward.AchievementId))
+            ++held;
+
+    return held;
+}
+
+void RecheckRealmFirstsAtLogin(Player* player)
+{
+    if (!Settings.Enabled || !Settings.RecheckOnLogin || !player || !player->IsInWorld() || !IsHumanPlayedCharacter(player))
+        return;
+
+    uint32 const heldBefore = CountHeldRealmFirsts(player);
+
+    // Every criterion of these types, not only the Realm First ones: stock achievements the character qualifies for are
+    // completed too. The GM, bot, and opt-out gates and the realm-completed check apply as on any live update.
+    player->UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_LEVEL);
+    player->UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_SKILL_LEVEL);
+
+    // CompletedAchievement does not check whether the Realm First is closed for the realm, so only while none ever closes.
+    if (Settings.EveryoneCanEarn && !player->IsGameMaster())
+        for (RaidFirstSource const& source : RaidFirstSources)
+            if (player->HasAchieved(source.KillAchievementId) && !player->HasAchieved(source.RealmFirstAchievementId))
+                if (AchievementEntry const* achievement = sAchievementStore.LookupEntry(source.RealmFirstAchievementId))
+                    player->CompletedAchievement(achievement);
+
+    // Last, so achievements completed above count (Northrend Vanguard 1463 needs four reputation achievements).
+    player->UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_COMPLETE_ACHIEVEMENT);
+
+    uint32 const heldAfter = CountHeldRealmFirsts(player);
+    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: login recheck for {} (guid {}): {} new Realm First achievement(s), {} held.",
+        player->GetName(), player->GetGUID().GetCounter(), heldAfter > heldBefore ? heldAfter - heldBefore : 0, heldAfter);
+}
+
 void LoadRealmFirstTitleConfig()
 {
     Settings.Enabled = sConfigMgr->GetOption<bool>("RealmFirstTitles.Enabled", true);
@@ -791,6 +859,7 @@ void LoadRealmFirstTitleConfig()
     Settings.PreventBotAchievements = sConfigMgr->GetOption<bool>("RealmFirstTitles.PreventBotAchievements", true);
     Settings.AllowPlayerOptOut = sConfigMgr->GetOption<bool>("RealmFirstTitles.AllowPlayerOptOut", false);
     Settings.EveryoneCanEarn = sConfigMgr->GetOption<bool>("RealmFirstTitles.EveryoneCanEarn", false);
+    Settings.RecheckOnLogin = sConfigMgr->GetOption<bool>("RealmFirstTitles.RecheckOnLogin", false);
     Settings.AuditOutputLimit = sConfigMgr->GetOption<uint32>("RealmFirstTitles.AuditOutputLimit", 25);
     Settings.ReportOutputLimit = sConfigMgr->GetOption<uint32>("RealmFirstTitles.ReportOutputLimit", 50);
 
@@ -801,7 +870,7 @@ void LoadRealmFirstTitleConfig()
         Settings.RequireCanonicalFirstHolder = false;
     }
 
-    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {}. BlizzlikeRaid={}, RestoredBeta={}, LightOfDawnFallback={}, CanonicalOnly={}, LoginSync={}, StartupRepair={}, OfflineRepair={}, PreventGMs={}, PreventBots={}, PlayerOptOut={}, EveryoneCanEarn={}.",
+    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {}. BlizzlikeRaid={}, RestoredBeta={}, LightOfDawnFallback={}, CanonicalOnly={}, LoginSync={}, StartupRepair={}, OfflineRepair={}, PreventGMs={}, PreventBots={}, PlayerOptOut={}, EveryoneCanEarn={}, RecheckOnLogin={}.",
         Settings.Enabled ? "enabled" : "disabled",
         Settings.GrantBlizzlikeRaidTitles ? "on" : "off",
         Settings.GrantRestoredBetaTitles ? "on" : "off",
@@ -813,7 +882,8 @@ void LoadRealmFirstTitleConfig()
         Settings.PreventGMAchievements ? "on" : "off",
         Settings.PreventBotAchievements ? "on" : "off",
         Settings.AllowPlayerOptOut ? "on" : "off",
-        Settings.EveryoneCanEarn ? "on" : "off");
+        Settings.EveryoneCanEarn ? "on" : "off",
+        Settings.RecheckOnLogin ? "on" : "off");
 }
 }
 
@@ -875,6 +945,14 @@ public:
     {
         if (Settings.SyncOnLogin)
             SyncRealmFirstTitles(player, false);
+
+        // One second after login, like the core's own login check: while the player is still loading, the client would
+        // not hear about what was earned. The event belongs to the player, so it is dropped if the player logs out first.
+        if (Settings.Enabled && Settings.RecheckOnLogin && IsHumanPlayedCharacter(player))
+            player->m_Events.AddEventAtOffset([player]()
+            {
+                RecheckRealmFirstsAtLogin(player);
+            }, std::chrono::seconds(1));
     }
 
     bool OnPlayerBeforeAchievementComplete(Player* player, AchievementEntry const* achievement) override
