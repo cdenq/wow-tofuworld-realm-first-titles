@@ -779,9 +779,79 @@ void ListRealmFirstTitleHolders(ChatHandler* handler)
 }
 
 // Tofu: login safety net (RecheckOnLogin). The core checks "reach level", "reach skill", and "complete achievement" criteria
-// only when the value changes, so a character that reached level 80 or skill 450 while a Realm First was still closed
-// (or before EveryoneCanEarn) is never checked again; a normal login does not re-check either. The raid firsts come from
-// past boss kills, which the core cannot re-derive, so they are granted from the matching 25-player kill achievement.
+// only when the value changes, and a normal login does not re-check them. Worse, a character that reached level 80 or skill
+// 450 while a Realm First was still closed has that criterion saved as complete, and AchievementMgr::CanUpdateCriteria skips
+// a complete criterion, so the core never awards the achievement even after the Realm First reopens (EveryoneCanEarn). The
+// login recheck therefore reads the character's state itself and completes each Realm First it qualifies for, like the
+// one-off retroactive SQL. The raid firsts come from past boss kills, which the core cannot re-derive, so they are granted
+// from the matching 25-player kill achievement.
+uint8 constexpr REALM_FIRST_LEVEL = 80;
+uint16 constexpr REALM_FIRST_SKILL = 450;
+
+struct SkillFirstSource
+{
+    uint32 SkillId;
+    uint32 RealmFirstAchievementId;
+};
+
+std::array<SkillFirstSource, 14> constexpr SkillFirstSources =
+{{
+    { 164, 1414 }, // Blacksmithing
+    { 171, 1415 }, // Alchemy
+    { 185, 1416 }, // Cooking
+    { 333, 1417 }, // Enchanting
+    { 202, 1418 }, // Engineering
+    { 129, 1419 }, // First Aid
+    { 356, 1420 }, // Fishing
+    { 182, 1421 }, // Herbalism
+    { 773, 1422 }, // Inscription
+    { 755, 1423 }, // Jewelcrafting
+    { 165, 1424 }, // Leatherworking
+    { 186, 1425 }, // Mining
+    { 393, 1426 }, // Skinning
+    { 197, 1427 }, // Tailoring
+}};
+
+uint32 ClassRealmFirst(uint8 classId)
+{
+    switch (classId)
+    {
+        case CLASS_WARRIOR:      return 459;
+        case CLASS_PALADIN:      return 465;
+        case CLASS_HUNTER:       return 462;
+        case CLASS_ROGUE:        return 458;
+        case CLASS_PRIEST:       return 464;
+        case CLASS_DEATH_KNIGHT: return 461;
+        case CLASS_SHAMAN:       return 467;
+        case CLASS_MAGE:         return 460;
+        case CLASS_WARLOCK:      return 463;
+        case CLASS_DRUID:        return 466;
+        default:                 return 0;
+    }
+}
+
+uint32 RaceRealmFirst(uint8 raceId)
+{
+    switch (raceId)
+    {
+        case RACE_HUMAN:         return 1408;
+        case RACE_ORC:           return 1410;
+        case RACE_DWARF:         return 1407;
+        case RACE_NIGHTELF:      return 1409;
+        case RACE_UNDEAD_PLAYER: return 1413;
+        case RACE_TAUREN:        return 1411;
+        case RACE_GNOME:         return 1404;
+        case RACE_TROLL:         return 1412;
+        case RACE_BLOODELF:      return 1405;
+        case RACE_DRAENEI:       return 1406;
+        default:                 return 0;
+    }
+}
+
+// Northrend Vanguard (1463): exalted with the Argent Crusade, Wyrmrest Accord, Kirin Tor, and Knights of the Ebon Blade.
+std::array<uint32, 4> constexpr NorthrendVanguardSources = {{ 947, 1007, 1008, 1009 }};
+uint32 constexpr NORTHREND_VANGUARD = 1463;
+
 struct RaidFirstSource
 {
     uint32 KillAchievementId;
@@ -828,15 +898,40 @@ void RecheckRealmFirstsAtLogin(Player* player)
     player->UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_LEVEL);
     player->UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_SKILL_LEVEL);
 
-    // CompletedAchievement does not check whether the Realm First is closed for the realm, so only while none ever closes.
-    if (Settings.EveryoneCanEarn && !player->IsGameMaster())
-        for (RaidFirstSource const& source : RaidFirstSources)
-            if (player->HasAchieved(source.KillAchievementId) && !player->HasAchieved(source.RealmFirstAchievementId))
-                if (AchievementEntry const* achievement = sAchievementStore.LookupEntry(source.RealmFirstAchievementId))
-                    player->CompletedAchievement(achievement);
-
     // Last, so achievements completed above count (Northrend Vanguard 1463 needs four reputation achievements).
     player->UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_COMPLETE_ACHIEVEMENT);
+
+    // CompletedAchievement does not check whether the Realm First is closed for the realm, so only while none ever closes.
+    // It still runs the GM, bot, and opt-out gates (OnPlayerBeforeAchievementComplete) and grants the title as usual.
+    if (Settings.EveryoneCanEarn && !player->IsGameMaster())
+    {
+        std::vector<uint32> qualified;
+
+        if (player->GetLevel() >= REALM_FIRST_LEVEL)
+        {
+            qualified.push_back(457);
+            if (uint32 const classFirst = ClassRealmFirst(player->getClass()))
+                qualified.push_back(classFirst);
+            if (uint32 const raceFirst = RaceRealmFirst(player->getRace()))
+                qualified.push_back(raceFirst);
+        }
+
+        for (SkillFirstSource const& source : SkillFirstSources)
+            if (player->GetBaseSkillValue(source.SkillId) >= REALM_FIRST_SKILL)
+                qualified.push_back(source.RealmFirstAchievementId);
+
+        if (std::all_of(NorthrendVanguardSources.begin(), NorthrendVanguardSources.end(), [player](uint32 id) { return player->HasAchieved(id); }))
+            qualified.push_back(NORTHREND_VANGUARD);
+
+        for (RaidFirstSource const& source : RaidFirstSources)
+            if (player->HasAchieved(source.KillAchievementId))
+                qualified.push_back(source.RealmFirstAchievementId);
+
+        for (uint32 achievementId : qualified)
+            if (!player->HasAchieved(achievementId))
+                if (AchievementEntry const* achievement = sAchievementStore.LookupEntry(achievementId))
+                    player->CompletedAchievement(achievement);
+    }
 
     uint32 const heldAfter = CountHeldRealmFirsts(player);
     LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: login recheck for {} (guid {}): {} new Realm First achievement(s), {} held.",
