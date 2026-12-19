@@ -31,7 +31,7 @@ RealmFirstTitles.GrantRestoredBetaTitles = 1
 
 #
 #   RealmFirstTitles.GrantLightOfDawnFallback
-#       Description: Fallback title option for Realm First: Fall of the Lich King (Achievement 4576).
+#       Description: Fallback title option for Realm First: Fall of the Lich King (Achievement 4576). Tofu: grants custom title 186 "the Lichbane" (needs the Tofu chartitles_dbc rows and client patch), not 173 The Light of Dawn.
 #       Default:     0 (Disabled)
 #                    1 (Enabled)
 #

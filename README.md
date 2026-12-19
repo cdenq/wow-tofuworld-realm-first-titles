@@ -42,7 +42,7 @@ In retail World of Warcraft 3.3.5a, Blizzard designed iconic Realm First achieve
 | **Hunter** | Realm First! Level 80 Hunter | `462` | Stalker %s | `91` |
 | **Warlock** | Realm First! Level 80 Warlock | `463` | %s the Malefic | `90` |
 | **Priest** | Realm First! Level 80 Priest | `464` | Prophet %s | `89` |
-| **Paladin** | Realm First! Level 80 Paladin | `465` | Crusader %s | `156` |
+| **Paladin** | Realm First! Level 80 Paladin | `465` | %s of the Silver Hand *(Tofu custom)* | `184` |
 | **Druid** | Realm First! Level 80 Druid | `466` | %s of the Emerald Dream | `87` |
 | **Shaman** | Realm First! Level 80 Shaman | `467` | %s of the Ten Storms | `86` |
 
@@ -51,7 +51,7 @@ In retail World of Warcraft 3.3.5a, Blizzard designed iconic Realm First achieve
 ### 🛡️ Level 80 Races (10 Titles)
 | Race | Achievement | ID | Rewarded Title | Title ID |
 | :--- | :--- | :---: | :--- | :---: |
-| **Gnome** | Realm First! Level 80 Gnome | `1404` | %s of Gnomeregan | `113` |
+| **Gnome** | Realm First! Level 80 Gnome | `1404` | Tinker %s *(Tofu custom)* | `185` |
 | **Blood Elf** | Realm First! Level 80 Blood Elf | `1405` | %s of Quel'Thalas | `110` |
 | **Draenei** | Realm First! Level 80 Draenei | `1406` | %s of Argus | `111` |
 | **Dwarf** | Realm First! Level 80 Dwarf | `1407` | %s of Khaz Modan | `112` |
@@ -94,7 +94,7 @@ In retail World of Warcraft 3.3.5a, Blizzard designed iconic Realm First achieve
 | **Yogg-Saron (+0)** | Realm First! Death's Demise | `3117` | %s, Death's Demise | `158` |
 | **Algalon the Observer** | Realm First! Celestial Defender | `3259` | %s the Celestial Defender | `159` |
 | **Trial of the Grand Crusader** | Realm First! Grand Crusader | `4078` | %s the Grand Crusader | `170` |
-| **The Lich King (25H)** | Realm First! Fall of the Lich King | `4576` | %s, The Light of Dawn *(Optional)* | `173` |
+| **The Lich King (25H)** | Realm First! Fall of the Lich King | `4576` | %s the Lichbane *(Optional, Tofu custom)* | `186` |
 
 ---
 
@@ -188,3 +188,4 @@ Fork of https://github.com/AlsoNotMehh/mod-realm-first-titles at 32d7756 for the
 - New conf key `RealmFirstTitles.EveryoneCanEarn` (default 0): an `AchievementScript::IsRealmCompleted` hook answers false, so the core never closes a Realm First and every character can earn each one and its title. `RequireCanonicalFirstHolder` is ignored while it is on; the GM, bot, and opt-out gates still apply. Characters that already qualify need the core re-check (`at_login` flag 0x400 or `.achievement checkall`).
 - New conf key `RealmFirstTitles.RecheckOnLogin` (default 0): one second after a character a person is playing logs in (not a headless playerbots session, not a random or addclass bot), the module re-runs the core's "reach level", "reach skill", and "complete achievement" checks, and, with `EveryoneCanEarn` on, completes every Realm First the character qualifies for from its own state (level 80 with its class and race, base skill 450 per profession, the four reputation achievements for Northrend Vanguard, and the matching 25-player kill achievement for each raid first). The state check is needed because a criterion saved as complete while a Realm First was closed is skipped by the core forever after, so the core alone never awards it. Stock achievements of those kinds are completed too. The GM, bot, and opt-out gates still apply. Log line `RealmFirstTitles: login recheck for <name> (guid <n>): <n> new Realm First achievement(s), <n> held.`
 - A Realm First a bot completed before this fork stays closed for the realm until that bot's `character_achievement` row is deleted and the worldserver restarts (the core loads realm-wide completions only at startup).
+- Custom titles instead of shared stock titles: Paladin 465 grants title 184 `%s of the Silver Hand` (was 156 Crusader), Gnome 1404 grants 185 `Tinker %s` (was 113 of Gnomeregan), and the Lich King fallback 4576 grants 186 `%s the Lichbane` (was 173 The Light of Dawn). The stock titles are also granted by other achievements (Argent Tournament 2816 and 2817, 2762, and 4584), and the login sync removes a watched title from any character that lacks its Realm First, so it took them from those earners. Titles 184 to 186 are `chartitles_dbc` rows from the Tofu internal repo (`tofu_2026_11_19_06_custom_titles.sql`) plus the client patch; without them the startup log reports them missing and the three Realm Firsts grant no title.

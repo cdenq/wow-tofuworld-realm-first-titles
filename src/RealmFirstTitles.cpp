@@ -60,8 +60,10 @@ std::array<RealmFirstTitleReward, 43> constexpr RealmFirstTitleRewards =
     { 4078, 170, RewardGroup::BlizzlikeRaid,        "Grand Crusader" },
 
     // The realm-first Lich King achievement had no unique title in live 3.3.5.
-    // This optional fallback only grants the normal 25H title if explicitly enabled.
-    { 4576, 173, RewardGroup::LightOfDawnFallback,  "The Light of Dawn" },
+    // This optional fallback grants a title only if explicitly enabled.
+    // Tofu: custom title 186 (tofu_2026_11_19_06_custom_titles.sql), not stock 173 The Light of Dawn, which achievement 4584
+    // also grants: a title shared with another achievement would be removed at login from a character that lacks 4576.
+    { 4576, 186, RewardGroup::LightOfDawnFallback,  "The Lichbane" },
 
     // Restored Level 80 Classes, Races, and Grand Master Profession Realm First titles.
     { 457,  85,  RewardGroup::RestoredBeta,         "The Supreme" },
@@ -72,10 +74,12 @@ std::array<RealmFirstTitleReward, 43> constexpr RealmFirstTitleRewards =
     { 462,  91,  RewardGroup::RestoredBeta,         "Stalker" },
     { 463,  90,  RewardGroup::RestoredBeta,         "The Malefic" },
     { 464,  89,  RewardGroup::RestoredBeta,         "Prophet" },
-    { 465,  156, RewardGroup::RestoredBeta,         "Crusader" },
+    // Tofu: custom title 184, not stock 156 Crusader, which Argent Tournament achievements 2816 and 2817 also grant.
+    { 465,  184, RewardGroup::RestoredBeta,         "Of the Silver Hand" },
     { 466,  87,  RewardGroup::RestoredBeta,         "Of the Emerald Dream" },
     { 467,  86,  RewardGroup::RestoredBeta,         "Of the Ten Storms" },
-    { 1404, 113, RewardGroup::RestoredBeta,         "Of Gnomeregan" },
+    // Tofu: custom title 185, not stock 113 of Gnomeregan, which Argent Tournament achievement 2762 also grants.
+    { 1404, 185, RewardGroup::RestoredBeta,         "Tinker" },
     { 1405, 110, RewardGroup::RestoredBeta,         "Of Quel'Thalas" },
     { 1406, 111, RewardGroup::RestoredBeta,         "Of Argus" },
     { 1407, 112, RewardGroup::RestoredBeta,         "Of Khaz Modan" },
