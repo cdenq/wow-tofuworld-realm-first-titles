@@ -141,6 +141,15 @@ RealmFirstTitles.EveryoneCanEarn = 0
 RealmFirstTitles.RecheckOnLogin = 0
 
 #
+#   RealmFirstTitles.RevokeOnChange
+#       Description: Tofu. Remove a level 80, class, race, or profession Realm First and its title from a character that no longer qualifies for it. A profession first goes at once when the profession is unlearned (or lowered below 435, the least that reaches 450 with a racial bonus), so losing a racial bonus alone never costs it. Level, class, and race firsts are checked one second after a person logs the character in, outside .gm on, so after a race or faction change the old race first is removed and, with RecheckOnLogin = 1, the new one is granted. Raid firsts and Northrend Vanguard always stay. An opted-out character loses firsts the same way and gets no new ones. Ignored unless EveryoneCanEarn = 1.
+#       Default:     0 (Disabled)
+#                    1 (Enabled)
+#
+
+RealmFirstTitles.RevokeOnChange = 0
+
+#
 #   RealmFirstTitles.AuditOutputLimit
 #       Description: Maximum number of detail lines printed during GM audit commands.
 #       Default:     25

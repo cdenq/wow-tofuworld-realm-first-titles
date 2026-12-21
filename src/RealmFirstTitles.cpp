@@ -12,11 +12,13 @@
 #include "DBCStores.h"
 #include "Log.h"
 #include "ObjectAccessor.h"
+#include "Opcodes.h"
 #include "Player.h"
 #include "PlayerScript.h"
 #include "PlayerbotAIConfig.h"
 #include "RandomPlayerbotMgr.h"
 #include "ScriptMgr.h"
+#include "WorldPacket.h"
 #include "WorldScript.h"
 #include "WorldSession.h"
 
@@ -123,6 +125,7 @@ struct RealmFirstTitleSettings
     bool AllowPlayerOptOut = false;
     bool EveryoneCanEarn = false;
     bool RecheckOnLogin = false;
+    bool RevokeOnChange = false;
     uint32 AuditOutputLimit = 25;
     uint32 ReportOutputLimit = 50;
 };
@@ -890,6 +893,89 @@ uint32 CountHeldRealmFirsts(Player const* player)
     return held;
 }
 
+// Tofu: RevokeOnChange. A level, class, race, or profession Realm First goes away when the character no longer qualifies for it: a
+// profession unlearned, a race or faction change, or a level lowered by a GM. Only while EveryoneCanEarn is on: otherwise the
+// Realm First stays closed for the realm and nobody, this character included, could earn it again.
+bool RevokesRealmFirsts()
+{
+    return Settings.Enabled && Settings.RevokeOnChange && Settings.EveryoneCanEarn;
+}
+
+// The core counts a racial profession bonus (at most 15, Engineering Specialization and Cultivation) toward 450, so a character
+// earns the first at 435 trained points at the earliest. Below that, no race or racial swap reaches 450; at or above it, a lost
+// racial bonus alone never costs the first.
+uint32 constexpr REALM_FIRST_SKILL_KEEP = REALM_FIRST_SKILL - 15;
+
+// Raid firsts and Northrend Vanguard rest on things that cannot be undone, so they always stay.
+bool StillQualifiesForRealmFirst(Player const* player, uint32 achievementId)
+{
+    bool const isMaxLevel = player->GetLevel() >= REALM_FIRST_LEVEL;
+
+    if (achievementId == 457)
+        return isMaxLevel;
+
+    if (achievementId >= 458 && achievementId <= 467)
+        return isMaxLevel && achievementId == ClassRealmFirst(player->getClass());
+
+    if (achievementId >= 1404 && achievementId <= 1413)
+        return isMaxLevel && achievementId == RaceRealmFirst(player->getRace());
+
+    for (SkillFirstSource const& source : SkillFirstSources)
+        if (source.RealmFirstAchievementId == achievementId)
+            return player->GetPureSkillValue(source.SkillId) >= REALM_FIRST_SKILL_KEEP;
+
+    return true;
+}
+
+// Takes the achievement, its criteria progress, and its title from an online character, in memory, in the database, and in the
+// client. The progress has to go too: a criterion still saved as complete would stop the core from awarding the first again.
+bool RevokeRealmFirst(Player* player, uint32 achievementId)
+{
+    AchievementMgr* achievementMgr = player->GetAchievementMgr();
+    if (!achievementMgr || !achievementMgr->HasAchieved(achievementId))
+        return false;
+
+    ObjectGuid::LowType const guid = player->GetGUID().GetCounter();
+
+    // The core has no call that removes one achievement, only AchievementMgr::Reset for all of them. The getter returns the
+    // manager's own map as const; the map itself is not const, so erasing from it is well defined.
+    const_cast<CompletedAchievementMap&>(achievementMgr->GetCompletedAchievements()).erase(achievementId);
+    CharacterDatabase.Execute("DELETE FROM `character_achievement` WHERE `guid` = {} AND `achievement` = {}", guid, achievementId);
+
+    WorldPacket data(SMSG_ACHIEVEMENT_DELETED, 4);
+    data << uint32(achievementId);
+    player->SendDirectMessage(&data);
+
+    if (AchievementCriteriaEntryList const* criteriaList = sAchievementMgr->GetAchievementCriteriaByAchievement(achievementId))
+        for (AchievementCriteriaEntry const* criteria : *criteriaList)
+        {
+            achievementMgr->RemoveCriteriaProgress(criteria);
+            CharacterDatabase.Execute("DELETE FROM `character_achievement_progress` WHERE `guid` = {} AND `criteria` = {}", guid, criteria->ID);
+        }
+
+    if (RealmFirstTitleReward const* reward = GetRewardForAchievement(achievementId))
+        RemoveRealmFirstTitle(player, *reward);
+
+    AchievementEntry const* achievement = sAchievementStore.LookupEntry(achievementId);
+    char const* name = achievement ? achievement->name[LOCALE_enUS] : "";
+    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: removed Realm First achievement {} ({}) from {} (guid {}), which no longer qualifies for it.", achievementId, name, player->GetName(), guid);
+    if (player->GetSession())
+        ChatHandler(player->GetSession()).PSendSysMessage("You no longer hold {}", name);
+
+    return true;
+}
+
+void RevokeStaleRealmFirsts(Player* player)
+{
+    // Not while .gm on: the core refuses new achievements then, so a changed race would lose the old first and not get the new one.
+    if (!RevokesRealmFirsts() || !player || !player->IsInWorld() || player->IsGameMaster() || !IsHumanPlayedCharacter(player))
+        return;
+
+    for (RealmFirstTitleReward const& reward : RealmFirstTitleRewards)
+        if (player->HasAchieved(reward.AchievementId) && !StillQualifiesForRealmFirst(player, reward.AchievementId))
+            RevokeRealmFirst(player, reward.AchievementId);
+}
+
 void RecheckRealmFirstsAtLogin(Player* player)
 {
     if (!Settings.Enabled || !Settings.RecheckOnLogin || !player || !player->IsInWorld() || !IsHumanPlayedCharacter(player))
@@ -959,6 +1045,7 @@ void LoadRealmFirstTitleConfig()
     Settings.AllowPlayerOptOut = sConfigMgr->GetOption<bool>("RealmFirstTitles.AllowPlayerOptOut", false);
     Settings.EveryoneCanEarn = sConfigMgr->GetOption<bool>("RealmFirstTitles.EveryoneCanEarn", false);
     Settings.RecheckOnLogin = sConfigMgr->GetOption<bool>("RealmFirstTitles.RecheckOnLogin", false);
+    Settings.RevokeOnChange = sConfigMgr->GetOption<bool>("RealmFirstTitles.RevokeOnChange", false);
     Settings.AuditOutputLimit = sConfigMgr->GetOption<uint32>("RealmFirstTitles.AuditOutputLimit", 25);
     Settings.ReportOutputLimit = sConfigMgr->GetOption<uint32>("RealmFirstTitles.ReportOutputLimit", 50);
 
@@ -969,7 +1056,10 @@ void LoadRealmFirstTitleConfig()
         Settings.RequireCanonicalFirstHolder = false;
     }
 
-    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {}. BlizzlikeRaid={}, RestoredBeta={}, LightOfDawnFallback={}, CanonicalOnly={}, LoginSync={}, StartupRepair={}, OfflineRepair={}, PreventGMs={}, PreventBots={}, PlayerOptOut={}, EveryoneCanEarn={}, RecheckOnLogin={}.",
+    if (Settings.RevokeOnChange && !Settings.EveryoneCanEarn)
+        LOG_WARN("module.realmfirsttitles", "RealmFirstTitles: RevokeOnChange = 1 is ignored because EveryoneCanEarn = 0.");
+
+    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {}. BlizzlikeRaid={}, RestoredBeta={}, LightOfDawnFallback={}, CanonicalOnly={}, LoginSync={}, StartupRepair={}, OfflineRepair={}, PreventGMs={}, PreventBots={}, PlayerOptOut={}, EveryoneCanEarn={}, RecheckOnLogin={}, RevokeOnChange={}.",
         Settings.Enabled ? "enabled" : "disabled",
         Settings.GrantBlizzlikeRaidTitles ? "on" : "off",
         Settings.GrantRestoredBetaTitles ? "on" : "off",
@@ -982,7 +1072,8 @@ void LoadRealmFirstTitleConfig()
         Settings.PreventBotAchievements ? "on" : "off",
         Settings.AllowPlayerOptOut ? "on" : "off",
         Settings.EveryoneCanEarn ? "on" : "off",
-        Settings.RecheckOnLogin ? "on" : "off");
+        Settings.RecheckOnLogin ? "on" : "off",
+        RevokesRealmFirsts() ? "on" : "off");
 }
 }
 
@@ -1037,7 +1128,8 @@ public:
         PLAYERHOOK_ON_LOGIN,
         PLAYERHOOK_ON_ACHI_COMPLETE,
         PLAYERHOOK_ON_BEFORE_ACHI_COMPLETE,
-        PLAYERHOOK_ON_BEFORE_CRITERIA_PROGRESS
+        PLAYERHOOK_ON_BEFORE_CRITERIA_PROGRESS,
+        PLAYERHOOK_ON_SET_SKILL
     }) { }
 
     void OnPlayerLogin(Player* player) override
@@ -1047,11 +1139,28 @@ public:
 
         // One second after login, like the core's own login check: while the player is still loading, the client would
         // not hear about what was earned. The event belongs to the player, so it is dropped if the player logs out first.
-        if (Settings.Enabled && Settings.RecheckOnLogin && IsHumanPlayedCharacter(player))
+        if (Settings.Enabled && (Settings.RecheckOnLogin || RevokesRealmFirsts()) && IsHumanPlayedCharacter(player))
             player->m_Events.AddEventAtOffset([player]()
             {
+                RevokeStaleRealmFirsts(player); // first, so a changed race loses the old first before it gets the new one
                 RecheckRealmFirstsAtLogin(player);
             }, std::chrono::seconds(1));
+    }
+
+    // Tofu: every way a profession is unlearned or lowered ends in Player::SetSkill, which calls this last, with newValue 0 for an
+    // unlearned skill. Altbots of real players are included.
+    void OnPlayerSetSkill(Player* player, uint32 skillId, uint32 /*value*/, uint32 /*max*/, uint32 /*step*/, uint32 newValue) override
+    {
+        // In the world only: while a character loads, its skills are still being filled in. The login check covers what changed offline.
+        if (newValue >= REALM_FIRST_SKILL_KEEP || !player || !player->IsInWorld() || !RevokesRealmFirsts())
+            return;
+
+        for (SkillFirstSource const& source : SkillFirstSources)
+            if (source.SkillId == skillId)
+            {
+                RevokeRealmFirst(player, source.RealmFirstAchievementId);
+                return;
+            }
     }
 
     bool OnPlayerBeforeAchievementComplete(Player* player, AchievementEntry const* achievement) override
