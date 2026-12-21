@@ -35,32 +35,32 @@ In retail World of Warcraft 3.3.5a, Blizzard designed iconic Realm First achieve
 ### ⚔️ Level 80 Classes (10 Titles)
 | Class | Achievement | ID | Rewarded Title | Title ID |
 | :--- | :--- | :---: | :--- | :---: |
-| **Rogue** | Realm First! Level 80 Rogue | `458` | Assassin %s | `95` |
-| **Warrior** | Realm First! Level 80 Warrior | `459` | Warbringer %s | `94` |
-| **Mage** | Realm First! Level 80 Mage | `460` | Archmage %s | `93` |
-| **Death Knight** | Realm First! Level 80 Death Knight | `461` | %s of the Ebon Blade | `92` |
-| **Hunter** | Realm First! Level 80 Hunter | `462` | Stalker %s | `91` |
-| **Warlock** | Realm First! Level 80 Warlock | `463` | %s the Malefic | `90` |
-| **Priest** | Realm First! Level 80 Priest | `464` | Prophet %s | `89` |
-| **Paladin** | Realm First! Level 80 Paladin | `465` | %s of the Silver Hand *(Tofu custom)* | `184` |
-| **Druid** | Realm First! Level 80 Druid | `466` | %s of the Emerald Dream | `87` |
-| **Shaman** | Realm First! Level 80 Shaman | `467` | %s of the Ten Storms | `86` |
+| **Rogue** | Realm First! Level 80 Rogue | `458` | %s the Nightslayer *(Tofu text)* | `95` |
+| **Warrior** | Realm First! Level 80 Warrior | `459` | %s the Dreadnaught *(Tofu text)* | `94` |
+| **Mage** | Realm First! Level 80 Mage | `460` | %s the Arcanist *(Tofu text)* | `93` |
+| **Death Knight** | Realm First! Level 80 Death Knight | `461` | %s the Scourgeborne *(Tofu text)* | `92` |
+| **Hunter** | Realm First! Level 80 Hunter | `462` | %s the Beaststalker *(Tofu text)* | `91` |
+| **Warlock** | Realm First! Level 80 Warlock | `463` | %s the Doomcaller *(Tofu text)* | `90` |
+| **Priest** | Realm First! Level 80 Priest | `464` | %s the Devout *(Tofu text)* | `89` |
+| **Paladin** | Realm First! Level 80 Paladin | `465` | %s the Lightsworn *(Tofu custom)* | `184` |
+| **Druid** | Realm First! Level 80 Druid | `466` | %s the Dreamwalker *(Tofu text)* | `87` |
+| **Shaman** | Realm First! Level 80 Shaman | `467` | %s the Stormcaller *(Tofu text)* | `86` |
 
 ---
 
 ### 🛡️ Level 80 Races (10 Titles)
 | Race | Achievement | ID | Rewarded Title | Title ID |
 | :--- | :--- | :---: | :--- | :---: |
-| **Gnome** | Realm First! Level 80 Gnome | `1404` | Tinker %s *(Tofu custom)* | `185` |
-| **Blood Elf** | Realm First! Level 80 Blood Elf | `1405` | %s of Quel'Thalas | `110` |
-| **Draenei** | Realm First! Level 80 Draenei | `1406` | %s of Argus | `111` |
-| **Dwarf** | Realm First! Level 80 Dwarf | `1407` | %s of Khaz Modan | `112` |
-| **Human** | Realm First! Level 80 Human | `1408` | %s the Lion Hearted | `114` |
-| **Night Elf** | Realm First! Level 80 Night Elf | `1409` | %s, Champion of Elune | `115` |
-| **Orc** | Realm First! Level 80 Orc | `1410` | %s, Hero of Orgrimmar | `116` |
-| **Tauren** | Realm First! Level 80 Tauren | `1411` | %s the Plainsrunner | `117` |
-| **Troll** | Realm First! Level 80 Troll | `1412` | %s of the Darkspear | `118` |
-| **Undead** | Realm First! Level 80 Undead | `1413` | %s the Forsaken | `119` |
+| **Gnome** | Realm First! Level 80 Gnome | `1404` | Tinkmaster %s *(Tofu custom)* | `185` |
+| **Blood Elf** | Realm First! Level 80 Blood Elf | `1405` | Ranger-General %s *(Tofu text)* | `110` |
+| **Draenei** | Realm First! Level 80 Draenei | `1406` | Exarch %s *(Tofu text)* | `111` |
+| **Dwarf** | Realm First! Level 80 Dwarf | `1407` | Thane %s *(Tofu text)* | `112` |
+| **Human** | Realm First! Level 80 Human | `1408` | Highlord %s *(Tofu text)* | `114` |
+| **Night Elf** | Realm First! Level 80 Night Elf | `1409` | Sentinel General %s *(Tofu text)* | `115` |
+| **Orc** | Realm First! Level 80 Orc | `1410` | High Overlord %s *(Tofu text)* | `116` |
+| **Tauren** | Realm First! Level 80 Tauren | `1411` | Chieftain %s *(Tofu text)* | `117` |
+| **Troll** | Realm First! Level 80 Troll | `1412` | Shadow Hunter %s *(Tofu text)* | `118` |
+| **Undead** | Realm First! Level 80 Undead | `1413` | High Executor %s *(Tofu text)* | `119` |
 
 ---
 
@@ -189,4 +189,4 @@ Fork of https://github.com/AlsoNotMehh/mod-realm-first-titles at 32d7756 for the
 - New conf key `RealmFirstTitles.RecheckOnLogin` (default 0): one second after a character a person is playing logs in (not a headless playerbots session, not a random or addclass bot), the module re-runs the core's "reach level", "reach skill", and "complete achievement" checks, and, with `EveryoneCanEarn` on, completes every Realm First the character qualifies for from its own state (level 80 with its class and race, base skill 450 per profession, the four reputation achievements for Northrend Vanguard, and the matching 25-player kill achievement for each raid first). The state check is needed because a criterion saved as complete while a Realm First was closed is skipped by the core forever after, so the core alone never awards it. Stock achievements of those kinds are completed too. The GM, bot, and opt-out gates still apply. Log line `RealmFirstTitles: login recheck for <name> (guid <n>): <n> new Realm First achievement(s), <n> held.`
 - New conf key `RealmFirstTitles.RevokeOnChange` (default 0): remove a level 80, class, race, or profession Realm First and its title from a character that no longer qualifies for it. A profession first goes at once when the profession is unlearned (or lowered below 435, the least that reaches 450 with a racial bonus), so losing a racial bonus alone never costs it. Level, class, and race firsts are checked one second after a person logs the character in, outside .gm on, so after a race or faction change the old race first is removed and, with RecheckOnLogin = 1, the new one is granted. Raid firsts and Northrend Vanguard always stay. An opted-out character loses firsts the same way and gets no new ones. Ignored unless EveryoneCanEarn = 1.
 - A Realm First a bot completed before this fork stays closed for the realm until that bot's `character_achievement` row is deleted and the worldserver restarts (the core loads realm-wide completions only at startup).
-- Custom titles instead of shared stock titles: Paladin 465 grants title 184 `%s of the Silver Hand` (was 156 Crusader), Gnome 1404 grants 185 `Tinker %s` (was 113 of Gnomeregan), and the Lich King fallback 4576 grants 186 `%s the Lichbane` (was 173 The Light of Dawn). The stock titles are also granted by other achievements (Argent Tournament 2816 and 2817, 2762, and 4584), and the login sync removes a watched title from any character that lacks its Realm First, so it took them from those earners. Titles 184 to 186 are `chartitles_dbc` rows from the Tofu internal repo (`tofu_2026_11_19_06_custom_titles.sql`) plus the client patch; without them the startup log reports them missing and the three Realm Firsts grant no title.
+- Custom titles instead of shared stock titles: Paladin 465 grants title 184 `%s the Lightsworn` (was 156 Crusader), Gnome 1404 grants 185 `Tinkmaster %s` (was 113 of Gnomeregan), and the Lich King fallback 4576 grants 186 `%s the Lichbane` (was 173 The Light of Dawn). The stock titles are also granted by other achievements (Argent Tournament 2816 and 2817, 2762, and 4584), and the login sync removes a watched title from any character that lacks its Realm First, so it took them from those earners. Titles 184 to 186 are `chartitles_dbc` rows from the Tofu internal repo (`tofu_2026_11_19_06_custom_titles.sql`) plus the client patch; without them the startup log reports them missing and the three Realm Firsts grant no title.

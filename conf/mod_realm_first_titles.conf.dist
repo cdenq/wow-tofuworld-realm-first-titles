@@ -22,7 +22,7 @@ RealmFirstTitles.GrantBlizzlikeRaidTitles = 1
 
 #
 #   RealmFirstTitles.GrantRestoredBetaTitles
-#       Description: Enable restored Level 80 class, race, and grand master profession realm-first titles (e.g., The Supreme, Assassin, Warbringer, Archmage, Doctor, Iron Chef, etc.).
+#       Description: Enable restored Level 80 class, race, and grand master profession realm-first titles (e.g., The Supreme, The Nightslayer, High Overlord, Doctor, Iron Chef, etc.).
 #       Default:     1 (Enabled)
 #                    0 (Disabled)
 #
