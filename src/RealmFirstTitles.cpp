@@ -4,6 +4,7 @@
  * License: GNU AGPL v3
  */
 
+#include "RealmFirstTitles.h"
 #include "AchievementMgr.h"
 #include "AchievementScript.h"
 #include "Chat.h"
@@ -1417,6 +1418,12 @@ public:
         return true;
     }
 };
+
+uint32 RealmFirstTitles::TitleForAchievement(uint32 achievementId)
+{
+    RealmFirstTitleReward const* reward = GetRewardForAchievement(achievementId);
+    return reward ? reward->TitleId : 0;
+}
 
 void Addmod_realm_first_titlesScripts()
 {
