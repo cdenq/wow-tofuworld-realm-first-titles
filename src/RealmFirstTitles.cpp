@@ -31,7 +31,14 @@
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
+
+// mod-forever-journal's Sync copies achievements between an account's characters; a copy is not this character's own deed.
+#if __has_include("JournalTofuSync.h")
+#include "JournalTofuSync.h"
+#define TOFU_REALM_FIRST_HAS_JOURNAL_SYNC 1
+#endif
 
 using namespace Acore::ChatCommands;
 
@@ -857,8 +864,14 @@ uint32 RaceRealmFirst(uint8 raceId)
 }
 
 // Northrend Vanguard (1463): exalted with the Argent Crusade, Wyrmrest Accord, Kirin Tor, and Knights of the Ebon Blade.
-std::array<uint32, 4> constexpr NorthrendVanguardSources = {{ 947, 1007, 1008, 1009 }};
+// The core completes it from the four reputation achievements, which another character's may have been copied to this one, so the reputations themselves are asked.
+std::array<uint32, 4> constexpr NorthrendVanguardFactions = {{ 1106, 1091, 1090, 1098 }};
 uint32 constexpr NORTHREND_VANGUARD = 1463;
+
+bool IsNorthrendVanguard(Player* player)
+{
+    return std::all_of(NorthrendVanguardFactions.begin(), NorthrendVanguardFactions.end(), [player](uint32 faction) { return player->GetReputationRank(faction) >= REP_EXALTED; });
+}
 
 struct RaidFirstSource
 {
@@ -989,7 +1002,7 @@ void RecheckRealmFirstsAtLogin(Player* player)
     player->UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_LEVEL);
     player->UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_SKILL_LEVEL);
 
-    // Last, so achievements completed above count (Northrend Vanguard 1463 needs four reputation achievements).
+    // Last, so achievements completed above count.
     player->UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_COMPLETE_ACHIEVEMENT);
 
     // CompletedAchievement does not check whether the Realm First is closed for the realm, so only while none ever closes.
@@ -1011,12 +1024,22 @@ void RecheckRealmFirstsAtLogin(Player* player)
             if (player->GetBaseSkillValue(source.SkillId) >= REALM_FIRST_SKILL)
                 qualified.push_back(source.RealmFirstAchievementId);
 
-        if (std::all_of(NorthrendVanguardSources.begin(), NorthrendVanguardSources.end(), [player](uint32 id) { return player->HasAchieved(id); }))
+        if (IsNorthrendVanguard(player))
             qualified.push_back(NORTHREND_VANGUARD);
 
+        // Only a kill of its own counts, not one the Journal's Sync copied. The copies are read only when a kill has no Realm First yet.
+        std::optional<std::unordered_set<uint32>> copies;
         for (RaidFirstSource const& source : RaidFirstSources)
-            if (player->HasAchieved(source.KillAchievementId))
+        {
+            if (!player->HasAchieved(source.KillAchievementId) || player->HasAchieved(source.RealmFirstAchievementId))
+                continue;
+#ifdef TOFU_REALM_FIRST_HAS_JOURNAL_SYNC
+            if (!copies)
+                copies = Journal::Sync::Copies(player);
+#endif
+            if (!copies || !copies->count(source.KillAchievementId))
                 qualified.push_back(source.RealmFirstAchievementId);
+        }
 
         for (uint32 achievementId : qualified)
             if (!player->HasAchieved(achievementId))
@@ -1185,6 +1208,9 @@ public:
                 player->GetName(), achievement->ID, achievement->name[LOCALE_enUS]);
             return false;
         }
+
+        if (achievement->ID == NORTHREND_VANGUARD && !IsNorthrendVanguard(player))
+            return false;
 
         if (IsOptedOut(player))
         {
