@@ -51,16 +51,16 @@ In retail World of Warcraft 3.3.5a, Blizzard designed iconic Realm First achieve
 ### 🛡️ Level 80 Races (10 Titles)
 | Race | Achievement | ID | Rewarded Title | Title ID |
 | :--- | :--- | :---: | :--- | :---: |
-| **Gnome** | Realm First! Level 80 Gnome | `1404` | Tinkmaster %s *(Tofu custom)* | `185` |
-| **Blood Elf** | Realm First! Level 80 Blood Elf | `1405` | Ranger-General %s *(Tofu text)* | `110` |
-| **Draenei** | Realm First! Level 80 Draenei | `1406` | Exarch %s *(Tofu text)* | `111` |
-| **Dwarf** | Realm First! Level 80 Dwarf | `1407` | Thane %s *(Tofu text)* | `112` |
-| **Human** | Realm First! Level 80 Human | `1408` | Highlord %s *(Tofu text)* | `114` |
-| **Night Elf** | Realm First! Level 80 Night Elf | `1409` | Sentinel General %s *(Tofu text)* | `115` |
-| **Orc** | Realm First! Level 80 Orc | `1410` | High Overlord %s *(Tofu text)* | `116` |
-| **Tauren** | Realm First! Level 80 Tauren | `1411` | Chieftain %s *(Tofu text)* | `117` |
-| **Troll** | Realm First! Level 80 Troll | `1412` | Shadow Hunter %s *(Tofu text)* | `118` |
-| **Undead** | Realm First! Level 80 Undead | `1413` | High Executor %s *(Tofu text)* | `119` |
+| **Gnome** | Realm First! Level 80 Gnome | `1404` | %s of the Gnomefolk *(Tofu custom)* | `185` |
+| **Blood Elf** | Realm First! Level 80 Blood Elf | `1405` | %s of the Sin'dorei *(Tofu text)* | `110` |
+| **Draenei** | Realm First! Level 80 Draenei | `1406` | %s of the Draenei *(Tofu text)* | `111` |
+| **Dwarf** | Realm First! Level 80 Dwarf | `1407` | %s of the Bronzebeard *(Tofu text)* | `112` |
+| **Human** | Realm First! Level 80 Human | `1408` | %s of the Human Kingdoms *(Tofu text)* | `114` |
+| **Night Elf** | Realm First! Level 80 Night Elf | `1409` | %s of the Kaldorei *(Tofu text)* | `115` |
+| **Orc** | Realm First! Level 80 Orc | `1410` | %s of the Orcish Clans *(Tofu text)* | `116` |
+| **Tauren** | Realm First! Level 80 Tauren | `1411` | %s of the Shu'halo *(Tofu text)* | `117` |
+| **Troll** | Realm First! Level 80 Troll | `1412` | %s of the Darkspear *(Tofu text)* | `118` |
+| **Undead** | Realm First! Level 80 Undead | `1413` | %s of the Forsaken *(Tofu text)* | `119` |
 
 ---
 
